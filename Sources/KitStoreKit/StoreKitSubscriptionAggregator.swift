@@ -120,9 +120,11 @@ public enum StoreKitSubscriptionAggregator {
     /// - Parameters:
     ///   - transactions: 交易凭据摘要列表。
     ///   - now: 当前时间（过期判定基准）。
+    ///   - nonRenewingDuration: 非续订订阅缺失到期时间时的回退时长（秒）。
     public static func aggregate(
         transactions: [StoreKitTransactionSummary],
-        now: Date = Date()
+        now: Date = Date(),
+        nonRenewingDuration: TimeInterval = nonRenewingFallbackDuration
     ) -> StoreKitSubscriptionHolding {
         var activeProductIDs: [String] = []
         var latestExpiration: Date?
@@ -133,7 +135,11 @@ public enum StoreKitSubscriptionAggregator {
                 continue
             }
 
-            guard let expiration = effectiveExpiration(for: transaction, now: now) else {
+            guard let expiration = effectiveExpiration(
+                for: transaction,
+                now: now,
+                nonRenewingDuration: nonRenewingDuration
+            ) else {
                 // 已过期的交易不贡献有效期。
                 continue
             }
@@ -153,7 +159,8 @@ public enum StoreKitSubscriptionAggregator {
     /// - Returns: 有效到期时间；已过期或无有效期限时为 `nil`。
     public static func effectiveExpiration(
         for transaction: StoreKitTransactionSummary,
-        now: Date
+        now: Date,
+        nonRenewingDuration: TimeInterval = nonRenewingFallbackDuration
     ) -> Date? {
         let expiration: Date
 
@@ -163,9 +170,9 @@ public enum StoreKitSubscriptionAggregator {
             guard let provided = transaction.expirationDate else { return nil }
             expiration = provided
         case .nonRenewable:
-            // 非续订订阅：优先用商店给出的到期时间，缺失时按购买日起一年推算。
+            // 非续订订阅：优先用商店给出的到期时间，缺失时按配置时长推算。
             expiration = transaction.expirationDate
-                ?? transaction.purchaseDate.addingTimeInterval(nonRenewingFallbackDuration)
+                ?? transaction.purchaseDate.addingTimeInterval(nonRenewingDuration)
         default:
             return nil
         }

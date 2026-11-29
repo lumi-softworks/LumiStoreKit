@@ -175,6 +175,27 @@ struct StoreKitSubscriptionAggregatorTests {
         #expect(result.hasActiveSubscription)
     }
 
+    /// 非续订订阅的回退时长可注入（如 7 天体验包）。
+    @Test func nonRenewableHonorsInjectedDuration() {
+        let purchaseDate = now.addingTimeInterval(-3600)
+        let sevenDays: TimeInterval = 7 * 24 * 60 * 60
+        let result = StoreKitSubscriptionAggregator.aggregate(
+            transactions: [
+                transaction(
+                    productID: "com.example.pro.pass",
+                    type: .nonRenewable,
+                    expirationDate: nil,
+                    purchaseDate: purchaseDate
+                )
+            ],
+            now: now,
+            nonRenewingDuration: sevenDays
+        )
+
+        #expect(result.latestExpiration == purchaseDate.addingTimeInterval(sevenDays))
+        #expect(result.hasActiveSubscription)
+    }
+
     /// 非续订订阅的推算到期时间已过时不再计入。
     @Test func nonRenewableWithExpiredInferredDurationIsNotActive() {
         // 两年前购买 → 按「一年有效期」推算已过期。

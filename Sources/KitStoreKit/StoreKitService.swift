@@ -226,7 +226,10 @@ public actor StoreKitService {
         let transactions = await Self.currentEntitlementTransactions()
         guard !Task.isCancelled else { return }
 
-        let aggregated = StoreKitSubscriptionAggregator.aggregate(transactions: transactions)
+        let aggregated = StoreKitSubscriptionAggregator.aggregate(
+            transactions: transactions,
+            nonRenewingDuration: configuration.nonRenewingDuration
+        )
         await updateHolding(aggregated)
     }
 
@@ -357,7 +360,8 @@ public actor StoreKitService {
 
         let expiration = StoreKitSubscriptionAggregator.effectiveExpiration(
             for: summary,
-            now: Date()
+            now: Date(),
+            nonRenewingDuration: configuration.nonRenewingDuration
         )
 
         let holding = StoreKitSubscriptionHolding(
